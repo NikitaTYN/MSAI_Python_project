@@ -36,6 +36,7 @@ def dumps(game: Game) -> str:
             "deck": _cards(game.deck),
             "phase": game.phase,
             "round_no": game.round_no,
+            "version": game.version,
         }
     )
 
@@ -49,4 +50,5 @@ def loads(text: str) -> Game:
         deck=[Card.parse(card) for card in data["deck"]],
         phase=Phase(data["phase"]),
         round_no=data["round_no"],
+        version=data["version"],
     )

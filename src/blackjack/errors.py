@@ -15,3 +15,15 @@ class InvalidBet(BlackjackError):
 
 class StorageError(BlackjackError):
     pass
+
+
+class InvalidLogin(BlackjackError):
+    pass
+
+
+class UnknownPlayer(BlackjackError):
+    pass
+
+
+class StaleAction(BlackjackError):
+    pass

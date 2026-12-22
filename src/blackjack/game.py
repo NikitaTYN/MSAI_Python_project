@@ -53,6 +53,7 @@ class Game:
     deck: list[Card] = field(default_factory=list)
     phase: Phase = Phase.BETTING
     round_no: int = 0
+    version: int = 0
 
     def allowed_actions(self) -> tuple[Action, ...]:
         if self.phase is Phase.BETTING:
