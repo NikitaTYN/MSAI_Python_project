@@ -6,3 +6,12 @@ __pycache__/
 .env
 *.db
 *.log
+*.aux
+*.fdb_latexmk
+*.fls
+*.nav
+*.out
+*.snm
+*.synctex.gz
+*.toc
+*.vrb

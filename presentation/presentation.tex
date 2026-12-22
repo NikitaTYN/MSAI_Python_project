@@ -1,0 +1,193 @@
+\documentclass[aspectratio=169]{beamer}
+\usetheme{Madrid}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{listings}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\lstset{basicstyle=\ttfamily\footnotesize, language=Python, keywordstyle=\color{blue},
+  showstringspaces=false, columns=fullflexible, keepspaces=true}
+\setbeamertemplate{navigation symbols}{}
+
+\title{Blackjack}
+\subtitle{Python final project: Game Bot (CLI and Telegram)}
+\author{NikTyn}
+\date{December 2026}
+
+\begin{document}
+
+\frame{\titlepage}
+
+\begin{frame}{What the game does}
+  \begin{itemize}
+    \item Classic blackjack against the dealer, with bets
+    \item Actions: \textbf{bet}, \textbf{hit}, \textbf{stand}, \textbf{double}
+    \item Two bot players: cautious (stands on 15) and aggressive (stands on 18)
+    \item Blackjack pays 3:2, the dealer stands on 17
+    \item The game ends when you have fewer than 10 chips
+    \item The same login continues the same game in the terminal and in Telegram
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{States of a game}
+  \begin{verbatim}
+  BETTING      --- bet ----------------------------> PLAYER_TURN
+  PLAYER_TURN  --- hit, total below 21 ------------> PLAYER_TURN
+  PLAYER_TURN  --- stand, double, 21 or bust ------> BETTING
+                   ... with fewer than 10 chips ---> GAME_OVER
+  \end{verbatim}
+  Actions that are not allowed in a state are rejected with a clear message.
+  A blackjack on the deal ends the round at once.
+\end{frame}
+
+\begin{frame}[fragile]{One logic, two interfaces}
+  \begin{verbatim}
+   cli.py ----------+
+                    +--> service.py --> game.py, bots.py   (rules)
+   bot/handlers.py -+         |
+                              +------> storage/            (SQLite)
+  \end{verbatim}
+  \begin{itemize}
+    \item The rules have no input or output
+    \item The interfaces only read commands and show replies
+    \item The service receives storage, randomness and clock from outside
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{How one move works}
+  \centering
+  \begin{tikzpicture}[
+    box/.style={draw=blue!60!black, fill=blue!8, rounded corners, align=center,
+      minimum width=3.4cm, minimum height=1.1cm, font=\small},
+    arrow/.style={->, thick}]
+    \node[box] (user) {\textbf{1. Player}\\CLI or Telegram};
+    \node[box, right=1cm of user] (service) {\textbf{2. Service}\\check login};
+    \node[box, right=1cm of service] (load) {\textbf{3. Storage}\\load the game};
+    \node[box, below=1.3cm of load] (rules) {\textbf{4. Rules}\\is the move allowed?};
+    \node[box, left=1cm of rules] (save) {\textbf{5. Storage}\\save game and history};
+    \node[box, left=1cm of save] (show) {\textbf{6. Interface}\\show the table};
+    \draw[arrow] (user) -- (service);
+    \draw[arrow] (service) -- (load);
+    \draw[arrow] (load) -- (rules);
+    \draw[arrow] (rules) -- node[above, font=\scriptsize] {yes} (save);
+    \draw[arrow] (save) -- (show);
+  \end{tikzpicture}
+
+  \bigskip
+  \small If the move is not allowed, nothing is saved and the player sees an error.
+\end{frame}
+
+\begin{frame}{Design decisions}
+  \begin{itemize}
+    \item \texttt{Card} is a frozen dataclass: a value that cannot change
+    \item \texttt{Strategy} and \texttt{Repository} are protocols: bots and storage can be
+      replaced without inheritance
+    \item One transaction per action, so the CLI and the bot cannot overwrite each other
+    \item Randomness is injected: the same seed gives the same game
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Application of course topics}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.5}
+  \begin{tabular}{@{}>{\raggedright}p{0.19\textwidth}>{\raggedright}p{0.40\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}@{}}
+    \textbf{Topic} & \textbf{Example from my code} & \textbf{Why it fits} \\
+    \hline
+    Objects and OOP & \texttt{Card}, \texttt{Hand}, \texttt{Seat}, \texttt{Game} &
+      each object keeps its own rules \\
+    Modules and packages & \texttt{blackjack} with \texttt{storage} and \texttt{bot} packages &
+      rules, storage and interfaces stay apart \\
+    Dependencies & \texttt{pyproject.toml}, \texttt{uv.lock}, separate dev group &
+      the same versions on every computer \\
+    Typing & type annotations, \texttt{mypy -{}-strict}, protocols &
+      mistakes are found before running \\
+    Exceptions & \texttt{BlackjackError}, \texttt{InvalidBet}, \texttt{UnknownPlayer} &
+      a clear message instead of a crash \\
+    Logging & \texttt{blackjack.log}, level set by a variable &
+      logs never mix with game output \\
+    Git & small commits, \texttt{telegram-bot} branch, pull request, tag &
+      each change can be reviewed \\
+  \end{tabular}
+\end{frame}
+
+\begin{frame}[fragile]{Key invariant: chips are never negative}
+  A bet is accepted only if the player has enough chips:
+\begin{lstlisting}
+if not 0 < amount <= self.chips:
+    raise InvalidBet(...)
+self.chips -= amount
+\end{lstlisting}
+  \bigskip
+  The test tries the bets $-50$, $0$, $9$ and $1001$ with 1000 chips.
+  Each one is rejected and nothing changes.
+\end{frame}
+
+\begin{frame}{Some of the tests}
+  \begin{itemize}
+    \item \textbf{Payouts:} win, loss and tie give the right number of chips
+    \item \textbf{Blackjack:} the round ends at once
+    \item \textbf{Dealer:} stands on 17, also with an ace counted as 11
+    \item \textbf{Double:} not allowed after a hit
+    \item \textbf{Errors:} an unknown player gets a clear message
+    \item \textbf{Restart:} the game is still there in a new process
+    \item \textbf{Two interfaces:} CLI and bot see the same game
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Testing and tools}
+  \begin{itemize}
+    \item 80 tests with pytest: rules, service, storage, CLI and bot
+    \item The bot is tested with a fake Telegram API, without network
+    \item Temporary databases and seeded randomness
+    \item mypy (strict) and ruff, run by GitHub Actions on every push and pull request
+    \item Feature branch \texttt{telegram-bot}, merged through a pull request
+    \item Logs go to a file, separate from the program output
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A bug I found and fixed}
+  History showed an object address instead of the cards:
+  \begin{verbatim}
+   bet 50: <blackjack.hand.Hand object at 0x73a4...> = 13
+  \end{verbatim}
+  \begin{itemize}
+    \item \textbf{Cause:} \texttt{Hand} had no \texttt{\_\_str\_\_}
+    \item \textbf{Why tests missed it:} they checked only the start of each line
+    \item \textbf{Fix:} add \texttt{\_\_str\_\_} and the test \texttt{test\_history\_shows\_cards}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Profiling}
+  \texttt{uv run python scripts/profile\_game.py 1000} \quad (about 2400 saved actions)
+  \bigskip
+  \begin{itemize}
+    \item 1000 rounds: \textbf{18.6 s}, about 8 ms per action
+    \item 13.1 of 18.0 profiled seconds are spent in SQLite \texttt{execute}
+    \item With \texttt{synchronous=OFF}: 2.9 s, so the time is mostly disk waiting
+    \item \textbf{Conclusion:} optimised enough for the project requirements
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Live demo}
+  \begin{enumerate}
+    \item CLI demo
+    \bigskip
+    \item Telegram demo
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Limitations}
+  \begin{itemize}
+    \item No passwords: anyone can use any login
+    \item No split, insurance or surrender
+    \item The bot works only while it is running on my computer
+  \end{itemize}
+  \bigskip
+  \small Some inspiration from:\\
+  \url{https://gist.github.com/migrmrz/f122be80c18a141725fe6ef04712f5e1}
+  \par\bigskip
+  \centering\large Thank you! Questions?
+\end{frame}
+
+\end{document}
