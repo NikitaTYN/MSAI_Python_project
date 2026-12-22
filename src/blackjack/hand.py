@@ -22,6 +22,9 @@ class Hand:
     def __iter__(self) -> Iterator[Card]:
         return iter(self._cards)
 
+    def __getitem__(self, index: int) -> Card:
+        return self._cards[index]
+
     @property
     def value(self) -> int:
         """Best total: one ace counts as 11 unless that would bust the hand. O(n)."""
