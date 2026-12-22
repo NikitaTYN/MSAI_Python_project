@@ -14,6 +14,7 @@ class Config:
     db_path: Path
     log_path: Path
     log_level: str
+    telegram_token: str
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Config":
@@ -25,6 +26,7 @@ class Config:
             db_path=Path(env.get("BLACKJACK_DB", "blackjack.db")),
             log_path=Path(env.get("BLACKJACK_LOG_FILE", "blackjack.log")),
             log_level=level,
+            telegram_token=env.get("TELEGRAM_BOT_TOKEN", ""),
         )
 
 

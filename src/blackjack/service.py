@@ -100,6 +100,20 @@ class GameService:
             self._load(tx, login)
             return tx.history(login, limit)
 
+    def link_telegram(self, telegram_id: int, login: str) -> str:
+        login = normalize_login(login)
+        with self._repo.transaction() as tx:
+            tx.link(telegram_id, login)
+        log.info("telegram user linked login=%s", login)
+        return login
+
+    def telegram_login(self, telegram_id: int) -> str:
+        with self._repo.transaction() as tx:
+            login = tx.linked_login(telegram_id)
+        if login is None:
+            raise UnknownPlayer("Log in first: /login your_name")
+        return login
+
     def _apply(self, game: Game, action: Action, amount: int | None) -> None:
         if action is Action.BET:
             if amount is None:
