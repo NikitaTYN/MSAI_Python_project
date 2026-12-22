@@ -52,6 +52,7 @@ class Game:
     dealer: Hand = field(default_factory=Hand)
     deck: list[Card] = field(default_factory=list)
     phase: Phase = Phase.BETTING
+    round_no: int = 0
 
     def allowed_actions(self) -> tuple[Action, ...]:
         if self.phase is Phase.BETTING:
@@ -75,6 +76,7 @@ class Game:
                 seat.place(min(bot.bet, seat.chips))
         self.deck = deck
         self.dealer = Hand()
+        self.round_no += 1
         self.phase = Phase.PLAYER_TURN
         for _ in range(2):
             for seat in self._seats():

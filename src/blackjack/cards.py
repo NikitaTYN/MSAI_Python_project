@@ -21,6 +21,11 @@ class Card:
     def __str__(self) -> str:
         return f"{self.rank}{self.suit}"
 
+    @classmethod
+    def parse(cls, text: str) -> "Card":
+        """The reverse of str()."""
+        return cls(text[:-1], text[-1])
+
 
 def shuffled_deck(rng: Random) -> list[Card]:
     """Return a new deck. The random source is passed in, so a seed repeats the order."""

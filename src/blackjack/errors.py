@@ -11,3 +11,7 @@ class InvalidAction(BlackjackError):
 
 class InvalidBet(BlackjackError):
     pass
+
+
+class StorageError(BlackjackError):
+    pass

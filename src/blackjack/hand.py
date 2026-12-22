@@ -25,6 +25,11 @@ class Hand:
     def __getitem__(self, index: int) -> Card:
         return self._cards[index]
 
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Hand):
+            return NotImplemented
+        return self._cards == other._cards
+
     @property
     def value(self) -> int:
         """Best total: one ace counts as 11 unless that would bust the hand. O(n)."""
