@@ -1,5 +1,6 @@
 """Workflows shared by every interface."""
 
+import logging
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -9,6 +10,8 @@ from blackjack.cards import shuffled_deck
 from blackjack.errors import InvalidAction, InvalidBet, InvalidLogin, StaleAction, UnknownPlayer
 from blackjack.game import Action, Game, Phase, Seat
 from blackjack.storage import Repository, Transaction, Turn
+
+log = logging.getLogger(__name__)
 
 LOGIN_PATTERN = re.compile(r"[a-z0-9_]{3,32}")
 MAX_HISTORY = 1000
@@ -61,6 +64,7 @@ class GameService:
                 game.round_no, game.version = old.round_no, old.version + 1
             tx.save(game)
             tx.add_turn(login, Turn(self._clock(), game.round_no, "new game"))
+        log.info("new game login=%s", login)
         return game
 
     def status(self, login: str) -> Game:
@@ -85,6 +89,7 @@ class GameService:
             game.version += 1
             tx.save(game)
             tx.add_turn(login, Turn(self._clock(), game.round_no, _describe(action, game)))
+        log.info("action login=%s action=%s round=%s", login, action, game.round_no)
         return game
 
     def history(self, login: str, limit: int = 20) -> list[Turn]:
