@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS turns (
     text TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS turns_by_login ON turns (login, id);
+CREATE TABLE IF NOT EXISTS links (telegram_id INTEGER PRIMARY KEY, login TEXT NOT NULL);
 """
 
 
@@ -53,6 +54,17 @@ class _SqliteTransaction:
             Turn(datetime.fromisoformat(at), round_no, text)
             for at, round_no, text in reversed(rows)
         ]
+
+    def linked_login(self, telegram_id: int) -> str | None:
+        row = self._db.execute(
+            "SELECT login FROM links WHERE telegram_id = ?", (telegram_id,)
+        ).fetchone()
+        return str(row[0]) if row else None
+
+    def link(self, telegram_id: int, login: str) -> None:
+        self._db.execute(
+            "INSERT OR REPLACE INTO links (telegram_id, login) VALUES (?, ?)", (telegram_id, login)
+        )
 
 
 class SqliteRepository:

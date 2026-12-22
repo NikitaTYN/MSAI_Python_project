@@ -30,6 +30,10 @@ class Transaction(Protocol):
         """The latest `limit` turns, oldest first. The limit must be positive."""
         ...
 
+    def linked_login(self, telegram_id: int) -> str | None: ...
+
+    def link(self, telegram_id: int, login: str) -> None: ...
+
 
 class Repository(Protocol):
     def transaction(self) -> AbstractContextManager[Transaction]:

@@ -14,14 +14,15 @@ class MemoryRepository:
     def __init__(self) -> None:
         self._games: dict[str, Game] = {}
         self._turns: dict[str, list[Turn]] = {}
+        self._links: dict[int, str] = {}
 
     @contextmanager
     def transaction(self) -> Iterator[Transaction]:
-        snapshot = deepcopy((self._games, self._turns))
+        snapshot = deepcopy((self._games, self._turns, self._links))
         try:
             yield self
         except BaseException:
-            self._games, self._turns = snapshot
+            self._games, self._turns, self._links = snapshot
             raise
 
     def load(self, login: str) -> Game | None:
@@ -35,3 +36,9 @@ class MemoryRepository:
 
     def history(self, login: str, limit: int) -> list[Turn]:
         return self._turns.get(login, [])[-limit:]
+
+    def linked_login(self, telegram_id: int) -> str | None:
+        return self._links.get(telegram_id)
+
+    def link(self, telegram_id: int, login: str) -> None:
+        self._links[telegram_id] = login
