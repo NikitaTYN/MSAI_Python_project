@@ -1,56 +1,107 @@
-# Blackjack
+# Blackjack: user guide
 
-Classic blackjack against the dealer, with two computer players at the table. You log in, place
-bets and play rounds in the terminal or in Telegram. Both use the same saved games, so you can
-start in one and continue in the other.
+Play blackjack against the dealer, with two computer players at your table. You can play in the
+terminal or in Telegram. Your game is saved, so you can stop at any time and continue later, in
+either place.
 
-## Install
+## 1. Install
 
-You need [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer. Run all commands from the project folder.
+Install [uv](https://docs.astral.sh/uv/), open a terminal in the project folder and run:
 
 ```bash
 uv sync
-uv run blackjack demo   # optional: demonstration player "demo" with two played rounds
 ```
 
-## Play in the terminal
+## 2. Choose a login
 
-Pick a login (3-32 latin letters, digits or `_`) and use it in every command.
+Your login is your name in the game: 3-32 latin letters, digits or `_`. Capital letters don't
+matter. The examples below use `nik`.
+
+## 3. Play in the terminal
+
+Start a game. You get 1000 chips.
 
 ```bash
-uv run blackjack game new --login nik            # start a game with 1000 chips
-uv run blackjack game act --login nik bet 50     # place a bet, the cards are dealt
-uv run blackjack game act --login nik hit        # take a card
-uv run blackjack game act --login nik stand      # stop taking cards
-uv run blackjack game act --login nik double     # double the bet and take one card
-uv run blackjack game status --login nik         # show the table
-uv run blackjack game history --login nik        # show your recent moves
+uv run blackjack game new --login nik
 ```
 
-If a round ends right after the bet (someone has blackjack), just bet again.
+Place a bet of at least 10. The cards are dealt.
 
-## Play in Telegram
+```bash
+uv run blackjack game act --login nik bet 50
+```
+
+Then choose what to do, using one of these:
+
+```bash
+uv run blackjack game act --login nik hit      # take a card
+uv run blackjack game act --login nik stand    # keep your cards and finish
+uv run blackjack game act --login nik double   # double the bet, take one last card
+```
+
+When the round ends, place the next bet. You can also look at the table or your past moves:
+
+```bash
+uv run blackjack game status --login nik
+uv run blackjack game history --login nik --limit 10
+```
+
+To see a ready example, run `uv run blackjack demo`, then check the history of the login `demo`.
+
+## 4. Play in Telegram
+
+Set up the bot once:
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
-2. Create your settings file:
+2. Run `cp .env.example .env`.
+3. Paste the token into `.env` after `TELEGRAM_BOT_TOKEN=`. Never put it in `.env.example`.
 
-   ```bash
-   cp .env.example .env
-   ```
+Every time you want to play:
 
-3. Paste the token into `.env` after `TELEGRAM_BOT_TOKEN=`. Don't put it in `.env.example`.
-4. Start the bot and keep the terminal open:
+1. Start the bot and keep the terminal open:
 
    ```bash
    uv run --env-file .env blackjack-bot
    ```
 
-5. Open your bot in Telegram, press **Start**, then send `/login nik` and `/new`.
-6. Play with the buttons. `/status` shows the table and `/history` shows your moves.
+2. Open your bot in Telegram and press **Start**.
+3. Send `/login nik`.
+4. Send `/new` to start a new game, or `/status` to continue your saved one.
+5. Play with the buttons under the messages.
 
-Use the same login as in the terminal to continue the same game. Press `Ctrl+C` to stop the bot.
+| Command | What it does |
+|---|---|
+| `/bet 50` | place a bet |
+| `/hit`, `/stand`, `/double` | make a move |
+| `/status` | show the table |
+| `/history 10` | show your last 10 moves |
+| `/help` | show the list of commands |
 
-## Settings
+Press `Ctrl+C` in the terminal to stop the bot.
+
+## 5. Rules
+
+- You start with 1000 chips and place a bet of at least 10 before the cards are dealt.
+- A win pays 1:1, blackjack pays 3:2 (rounded down), and a tie returns your bet.
+- **Hit** takes a card, **stand** ends your turn, and **double** (first two cards only) doubles the
+  bet for exactly one more card.
+- The dealer stands on 17. The game ends when you have fewer than 10 chips.
+- The cautious bot bets 10 and stands on 15. The aggressive bot bets 50, doubles on 10 or 11 and
+  stands on 18.
+- Card values: 2-10 as printed, J, Q and K are 10, an ace is 11, or 1 if 11 would take you over 21.
+- Go over 21 and you lose the bet.
+
+## 6. If something goes wrong
+
+| You see | What to do |
+|---|---|
+| The bot doesn't answer | check that `blackjack-bot` is running in the terminal |
+| `Set TELEGRAM_BOT_TOKEN` or `Token is invalid` | check the token in `.env` and start with `--env-file .env` |
+| `No game for 'nik'` | start one with `game new` or `/new` |
+| `Finish the current round` | use hit, stand or double before starting a new game |
+| `This screen is outdated` | use the buttons under the latest message |
+
+## 7. Settings
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -63,15 +114,9 @@ Paths are relative to the folder you start from. To use `.env` in the terminal g
 `--env-file .env` after `uv run`. `uv run blackjack --help` lists all commands. The exit code is
 `0` on success, `1` when the game or storage rejects a request and `2` for wrong arguments.
 
-## Rules
+# About the project
 
-- You start with 1000 chips and place a bet of at least 10 before the cards are dealt.
-- A win pays 1:1, blackjack pays 3:2 (rounded down), and a tie returns your bet.
-- **Hit** takes a card, **stand** ends your turn, and **double** (first two cards only) doubles the
-  bet for exactly one more card.
-- The dealer stands on 17. The game ends when you have fewer than 10 chips.
-- The cautious bot bets 10 and stands on 15. The aggressive bot bets 50, doubles on 10 or 11 and
-  stands on 18.
+Information for developers and course reviewers.
 
 ## Checks
 
