@@ -84,3 +84,11 @@ def test_new_game_cannot_cancel_a_running_round(service: GameService) -> None:
     assert game.phase is Phase.PLAYER_TURN  # holds for seed 1
     with pytest.raises(InvalidAction):
         service.new("nik")
+
+
+def test_history_shows_cards(service: GameService) -> None:
+    """Regression: history printed the Hand object's address instead of its cards."""
+    service.new("nik")
+    game = service.act("nik", Action.BET, 100)
+    cards = " ".join(map(str, game.player.hand))
+    assert f": {cards} = " in service.history("nik")[-1].text

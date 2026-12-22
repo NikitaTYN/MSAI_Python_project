@@ -30,6 +30,9 @@ class Hand:
             return NotImplemented
         return self._cards == other._cards
 
+    def __str__(self) -> str:
+        return " ".join(map(str, self))
+
     @property
     def value(self) -> int:
         """Best total: one ace counts as 11 unless that would bust the hand. O(n)."""
