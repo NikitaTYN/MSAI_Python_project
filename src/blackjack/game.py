@@ -1,8 +1,10 @@
 """Rules of a blackjack round: betting, the player's turn, the dealer and payouts."""
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from blackjack.bots import BOTS
 from blackjack.cards import Card
 from blackjack.errors import InvalidAction, InvalidBet
 from blackjack.hand import Hand
@@ -46,6 +48,7 @@ class Game:
     """The state changes only through bet(), hit(), stand() and double()."""
 
     player: Seat
+    bots: list[Seat] = field(default_factory=lambda: [Seat(bot.name) for bot in BOTS])
     dealer: Hand = field(default_factory=Hand)
     deck: list[Card] = field(default_factory=list)
     phase: Phase = Phase.BETTING
@@ -60,17 +63,23 @@ class Game:
         return (Action.HIT, Action.STAND)
 
     def bet(self, amount: int, deck: list[Card]) -> None:
-        """Take the bet and deal two cards each from the given shuffled deck."""
+        """Take the bets and deal two cards to everybody from the given shuffled deck."""
         self._require(Action.BET)
         if amount < MIN_BET:
             raise InvalidBet(f"The minimum bet is {MIN_BET}.")
-        self.player.bet, self.player.hand, self.player.result = 0, Hand(), ""
+        for seat in self._seats():
+            seat.bet, seat.hand, seat.result = 0, Hand(), ""
         self.player.place(amount)
+        for seat, bot in zip(self.bots, BOTS, strict=True):
+            if seat.chips >= MIN_BET:
+                seat.place(min(bot.bet, seat.chips))
         self.deck = deck
         self.dealer = Hand()
         self.phase = Phase.PLAYER_TURN
         for _ in range(2):
-            self.player.hand.add(self._draw())
+            for seat in self._seats():
+                if seat.bet:
+                    seat.hand.add(self._draw())
             self.dealer.add(self._draw())
         # A blackjack on either side leaves the player nothing to decide.
         if self.player.hand.is_blackjack or self.dealer.is_blackjack:
@@ -101,16 +110,35 @@ class Game:
         allowed = ", ".join(self.allowed_actions())
         raise InvalidAction(f"You cannot {action} now. Allowed: {allowed}.")
 
+    def _seats(self) -> Iterator[Seat]:
+        """The player first, then the bots. Includes seats that sit out."""
+        yield self.player
+        yield from self.bots
+
     def _draw(self) -> Card:
         return self.deck.pop()
 
+    def _play_bots(self) -> None:
+        for seat, bot in zip(self.bots, BOTS, strict=True):
+            if not seat.bet or seat.hand.is_blackjack:
+                continue
+            if bot.wants_double(seat.hand) and seat.chips >= seat.bet:
+                seat.place(seat.bet)
+                seat.hand.add(self._draw())
+                continue
+            while bot.wants_card(seat.hand):
+                seat.hand.add(self._draw())
+
     def _finish_round(self) -> None:
-        hand = self.player.hand
-        # The dealer draws only if the result still depends on the dealer's total.
-        if not (hand.is_bust or hand.is_blackjack or self.dealer.is_blackjack):
-            while self.dealer.value < DEALER_STANDS_ON:
-                self.dealer.add(self._draw())
-        self._settle(self.player)
+        playing = [seat for seat in self._seats() if seat.bet]
+        if not self.dealer.is_blackjack:
+            self._play_bots()
+            # The dealer draws only if some result still depends on the dealer's total.
+            if any(not s.hand.is_bust and not s.hand.is_blackjack for s in playing):
+                while self.dealer.value < DEALER_STANDS_ON:
+                    self.dealer.add(self._draw())
+        for seat in playing:
+            self._settle(seat)
         self.phase = Phase.GAME_OVER if self.player.chips < MIN_BET else Phase.BETTING
 
     def _settle(self, seat: Seat) -> None:

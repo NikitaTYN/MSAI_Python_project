@@ -10,11 +10,20 @@ def deck(*draws: str) -> list[Card]:
     return [Card(rank, "♠") for rank in reversed(draws)]
 
 
-def deal(player: str, dealer: str, rest: str = "", bet: int = 100, chips: int = 1000) -> Game:
-    first, second = player.split()
-    up, hole = dealer.split()
+def deal(
+    player: str,
+    dealer: str,
+    rest: str = "",
+    bet: int = 100,
+    chips: int = 1000,
+    cautious: str = "10 9",
+    aggressive: str = "10 9",
+) -> Game:
+    """Start a round with chosen cards. `rest` holds the cards drawn after the deal."""
+    hands = [hand.split() for hand in (player, cautious, aggressive, dealer)]
+    order = [hand[i] for i in range(2) for hand in hands]
     game = Game(Seat("nik", chips))
-    game.bet(bet, deck(first, up, second, hole, *rest.split()))
+    game.bet(bet, deck(*order, *rest.split()))
     return game
 
 
@@ -43,8 +52,8 @@ def test_blackjack_ends_the_round_at_once(player: str, dealer: str, chips: int) 
     assert game.phase is Phase.BETTING
 
 
-def test_bust_loses_and_the_dealer_does_not_draw() -> None:
-    game = deal("10 6", "10 2", rest="K")
+def test_dealer_does_not_draw_when_every_hand_is_bust() -> None:
+    game = deal("10 6", "10 2", cautious="10 4", aggressive="10 6", rest="K K K")
     game.hit()
     assert (game.player.chips, len(game.dealer)) == (900, 2)
 
@@ -102,3 +111,23 @@ def test_losing_all_chips_ends_the_game() -> None:
     assert game.phase is Phase.GAME_OVER
     with pytest.raises(InvalidAction, match="over"):
         game.bet(10, deck())
+
+
+def test_bots_follow_their_strategies() -> None:
+    game = deal("10 9", "10 8", cautious="10 5", aggressive="10 5", rest="3")
+    game.stand()
+    cautious, aggressive = game.bots
+    assert (cautious.hand.value, aggressive.hand.value) == (15, 18)
+
+
+def test_aggressive_bot_doubles_on_eleven() -> None:
+    game = deal("10 9", "10 8", aggressive="5 6", rest="9")
+    game.stand()
+    assert (game.bots[1].bet, len(game.bots[1].hand)) == (100, 3)
+
+
+def test_bot_without_chips_sits_out() -> None:
+    game = Game(Seat("nik"))
+    game.bots[0].chips = 5
+    game.bet(10, deck("10", "10", "10", "9", "9", "8"))
+    assert (game.bots[0].bet, len(game.bots[0].hand)) == (0, 0)
