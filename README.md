@@ -1,17 +1,56 @@
 # Blackjack
 
-Classic blackjack with two computer players at the table. You can play it in the terminal or in a
-Telegram bot, and both use the same saved games.
+Classic blackjack against the dealer, with two computer players at the table. You log in, place
+bets and play rounds in the terminal or in Telegram. Both use the same saved games, so you can
+start in one and continue in the other.
 
-## Setup
+## Install
 
-You need [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer.
+You need [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer. Run all commands from the project folder.
 
 ```bash
 uv sync
-cp .env.example .env      # for the bot, put your @BotFather token into TELEGRAM_BOT_TOKEN
-uv run blackjack demo     # creates the player "demo" with two played rounds
+uv run blackjack demo   # optional: demonstration player "demo" with two played rounds
 ```
+
+## Play in the terminal
+
+Pick a login (3-32 latin letters, digits or `_`) and use it in every command.
+
+```bash
+uv run blackjack game new --login nik            # start a game with 1000 chips
+uv run blackjack game act --login nik bet 50     # place a bet, the cards are dealt
+uv run blackjack game act --login nik hit        # take a card
+uv run blackjack game act --login nik stand      # stop taking cards
+uv run blackjack game act --login nik double     # double the bet and take one card
+uv run blackjack game status --login nik         # show the table
+uv run blackjack game history --login nik        # show your recent moves
+```
+
+If a round ends right after the bet (someone has blackjack), just bet again.
+
+## Play in Telegram
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
+2. Create your settings file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+3. Paste the token into `.env` after `TELEGRAM_BOT_TOKEN=`. Don't put it in `.env.example`.
+4. Start the bot and keep the terminal open:
+
+   ```bash
+   uv run --env-file .env blackjack-bot
+   ```
+
+5. Open your bot in Telegram, press **Start**, then send `/login nik` and `/new`.
+6. Play with the buttons. `/status` shows the table and `/history` shows your moves.
+
+Use the same login as in the terminal to continue the same game. Press `Ctrl+C` to stop the bot.
+
+## Settings
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -20,8 +59,9 @@ uv run blackjack demo     # creates the player "demo" with two played rounds
 | `BLACKJACK_LOG_LEVEL` | `INFO` | logging level |
 | `TELEGRAM_BOT_TOKEN` | empty | only needed for the bot |
 
-Paths are relative to the folder you start from, so run both interfaces from the project root.
-To load `.env`, add `--env-file .env` after `uv run`.
+Paths are relative to the folder you start from. To use `.env` in the terminal game too, add
+`--env-file .env` after `uv run`. `uv run blackjack --help` lists all commands. The exit code is
+`0` on success, `1` when the game or storage rejects a request and `2` for wrong arguments.
 
 ## Rules
 
@@ -32,31 +72,6 @@ To load `.env`, add `--env-file .env` after `uv run`.
 - The dealer stands on 17. The game ends when you have fewer than 10 chips.
 - The cautious bot bets 10 and stands on 15. The aggressive bot bets 50, doubles on 10 or 11 and
   stands on 18.
-
-## Command line
-
-```bash
-uv run blackjack game new --login nik
-uv run blackjack game act --login nik bet 50
-uv run blackjack game act --login nik hit
-uv run blackjack game act --login nik stand
-uv run blackjack game status --login nik
-uv run blackjack game history --login nik --limit 10
-uv run blackjack --help
-```
-
-The exit code is `0` on success, `1` when the game or storage rejects a request and `2` for wrong
-arguments.
-
-## Telegram bot
-
-```bash
-uv run --env-file .env blackjack-bot
-```
-
-In a private chat send `/login nik`, then `/new`, and play with the buttons. `/status`, `/bet 50`,
-`/hit`, `/stand`, `/double` and `/history 10` also work. Using the same login as in the terminal
-continues the same game.
 
 ## Checks
 
@@ -93,6 +108,21 @@ context manager for transactions where they keep the code short. A game is loade
 inside one transaction, so the terminal and the bot always see the same state. The project is a `uv`
 package checked with strict mypy, ruff and pytest, with seeded randomness, a fake Telegram API in
 tests and logs written to a file.
+I use inheritance only for exceptions and enums, because the bots and storages share an interface, not code.
+
+## Profiling
+
+```bash
+uv run python scripts/profile_game.py 1000
+```
+
+Measured on an Intel i5-10310U, Python 3.12, SQLite on an NVMe ext4 disk: 1000 rounds (about
+2400 saved actions) took **18.6 s**, roughly 19 ms per round or 8 ms per action. 13.1 s of the
+18.0 s profiled were spent in `sqlite3.Connection.execute`. The same run with
+`PRAGMA synchronous=OFF` took 2.9 s, so most of the time is waiting for the disk on commit.
+
+Conclusion: not optimised. A few milliseconds per action is unnoticeable to a player, and turning
+synchronisation off would risk losing data.
 
 ## A bug I found and fixed
 
@@ -110,17 +140,3 @@ they missed it. I added `__str__` and the regression test `test_history_shows_ca
 ## Third-party components
 
 [aiogram](https://docs.aiogram.dev/) for Telegram, and pytest, ruff and mypy for development.
-
-## Profiling
-
-```bash
-uv run python scripts/profile_game.py 1000
-```
-
-Measured on an Intel i5-10310U, Python 3.12, SQLite on an NVMe ext4 disk: 1000 rounds (about
-2400 saved actions) took **18.6 s**, roughly 19 ms per round or 8 ms per action. 13.1 s of the
-18.0 s profiled were spent in `sqlite3.Connection.execute`. The same run with
-`PRAGMA synchronous=OFF` took 2.9 s, so most of the time is waiting for the disk on commit.
-
-Conclusion: not optimised. A few milliseconds per action is unnoticeable to a player, and turning
-synchronisation off would risk losing data.
